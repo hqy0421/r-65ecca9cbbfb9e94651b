@@ -135,10 +135,12 @@ export class RunPanel {
     this.traceProgress.max = total;
     this.traceProgress.value = done;
     const employed = slots.filter(slot => slot.occupied).length;
+    const withdrawn = state.withdrawals?.size ?? 0;
+    const withdrawnText = withdrawn ? ' · ' + withdrawn + ' withdrawn' : '';
     const text = done + ' / ' + total + ' paths';
     this.traceState.textContent = state.mode === 'worker'
-      ? text + ' · ' + employed + ' working · ' + queued.length + ' queued'
-      : text + ' · Main thread';
+      ? text + ' · ' + employed + ' working · ' + queued.length + ' queued' + withdrawnText
+      : text + ' · Main thread' + withdrawnText;
   }
 
   paintLatest() {

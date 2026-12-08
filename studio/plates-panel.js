@@ -128,16 +128,22 @@ export class PlatesPanel {
       const item = button(layer.label, () => desk.select(layer.id), 'plate');
       item.dataset.plateId = layer.id;
       item.setAttribute('aria-pressed', String(layer === plate));
+      const withdrawn = Boolean(this.session.active?.withdrawals?.hasLayer(layer.id));
+      if (withdrawn) item.dataset.withdrawn = 'true';
       const chip = tag('span', undefined, 'swatch');
       chip.style.backgroundColor = layer.ink;
       item.prepend(chip);
-      item.append(tag('small', layer.visible ? String(layer.strokes.length) : 'Hidden'));
+      item.append(tag('small', layer.visible
+        ? String(layer.strokes.length)
+        : (withdrawn ? 'Withdrawn' : 'Hidden')));
       return item;
     });
     this.layerList.replaceChildren(...buttons);
     this.layerName.textContent = plate.label;
+    const selectedWithdrawn = Boolean(this.session.active?.withdrawals?.hasLayer(plate.id));
     this.layerInfo.textContent = (index + 1) + ' from bottom · ' +
-      plate.strokes.length + ' paths' + (plate.visible ? '' : ' · Hidden');
+      plate.strokes.length + ' paths' +
+      (selectedWithdrawn ? ' · Withdrawn from this tracing' : plate.visible ? '' : ' · Hidden');
     this.visibility.textContent = plate.visible ? 'Hide plate' : 'Show plate';
     this.up.disabled = index === drawing.layers.length - 1;
     this.down.disabled = index === 0;

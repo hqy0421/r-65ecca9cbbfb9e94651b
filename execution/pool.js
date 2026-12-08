@@ -1,5 +1,6 @@
 import { inputTransfers } from '../geometry/packet.js';
 import { assertReceipt, cancelled, checkSignal } from './plan.js';
+import { PlateWithdrawn } from './withdrawal.js';
 
 export function browserStation() {
   return new Worker(new URL('./worker.js', import.meta.url), {
@@ -65,6 +66,28 @@ export class StationPool {
     });
   }
 
+  // Withdraws one plate's job from the run without aborting the shared
+  // signal. A job still in the queue is removed before it can be encoded or
+  // dispatched (it never starts). A job already on a station is asked to
+  // stop; its eventual reply is settled normally so the runner can discard it.
+  // Returns 'queued' | 'active' | 'settled' according to where the job was.
+  withdrawJob(job) {
+    const queuedIndex = this.waiting.findIndex(entry => entry.job.id === job.id);
+    if (queuedIndex >= 0) {
+      const [entry] = this.waiting.splice(queuedIndex, 1);
+      entry.withdrawn = true;
+      this.settle(entry, null, new PlateWithdrawn(job));
+      return 'queued';
+    }
+    const slot = this.slots.find(candidate => candidate.active?.job.id === job.id);
+    if (slot) {
+      slot.active.withdrawn = true;
+      slot.worker?.postMessage({ kind: 'stop', id: job.id });
+      return 'active';
+    }
+    return 'settled';
+  }
+
   settle(entry, value, error) {
     entry.signal.removeEventListener('abort', entry.abort);
     entry.slot = null;
@@ -128,7 +151,7 @@ export class StationPool {
       return;
     }
     if (message.kind === 'progress') {
-      if (!entry.signal.aborted) entry.progress(message.completed, message.total);
+      if (!entry.signal.aborted && !entry.withdrawn) entry.progress(message.completed, message.total);
       return;
     }
     slot.active = null;

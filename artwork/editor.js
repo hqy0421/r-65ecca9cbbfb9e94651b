@@ -24,9 +24,9 @@ export class DrawingDesk {
     return () => this.listeners.delete(listener);
   }
 
-  notify(type, detail) {
+  notify(type, detail, meta) {
     for (const listener of this.listeners) {
-      listener({ type, detail, revision: this.revision });
+      listener({ type, detail, revision: this.revision, ...(meta ? { meta } : {}) });
     }
   }
 
@@ -37,17 +37,17 @@ export class DrawingDesk {
     this.notify('selection', id);
   }
 
-  install(next, label) {
+  install(next, label, meta) {
     this.document = next;
     if (!next.layers.some(layer => layer.id === this.selected)) {
       this.selected = next.layers[0].id;
     }
     this.revision++;
-    this.notify('revision', label);
+    this.notify('revision', label, meta);
     return this.revision;
   }
 
-  change(label, edit) {
+  change(label, edit, meta) {
     const draft = structuredClone(this.document);
     edit(draft);
     const checked = lockTree(normalizeDocument(draft));
@@ -56,7 +56,7 @@ export class DrawingDesk {
       this.past.shift();
     }
     this.future.length = 0;
-    return this.install(checked, label);
+    return this.install(checked, label, meta);
   }
 
   move(dx, dy) {
@@ -81,10 +81,11 @@ export class DrawingDesk {
   }
 
   toggle() {
+    const layer = findLayer(this.document, this.selected);
+    const visible = !layer.visible;
     return this.change('Toggle plate visibility', draft => {
-      const layer = findLayer(draft, this.selected);
-      layer.visible = !layer.visible;
-    });
+      findLayer(draft, this.selected).visible = visible;
+    }, { kind: 'visibility', layerId: this.selected, visible });
   }
 
   reorder(direction) {

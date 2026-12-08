@@ -32,23 +32,46 @@ export class ProofAssembly {
     this.jobs = new Map(plan.jobs.map(job => [job.id, job]));
     this.plates = new Map();
     this.traces = new Map();
+    // Job ids withdrawn from this run while it was in flight. Receipts already
+    // accepted for such a job are discarded; late replies are ignored.
+    this.withdrawn = new Set();
+  }
+
+  get activeJobs() {
+    return this.plan.jobs.filter(job => !this.withdrawn.has(job.id));
+  }
+
+  withdrawJob(jobId) {
+    const job = this.jobs.get(jobId);
+    if (!job) throw new Error('Unissued plate ticket');
+    this.withdrawn.add(jobId);
+    // Drop a receipt that arrived before the withdrawal, together with any
+    // trim violations derived from it at finish time.
+    this.plates.delete(jobId);
+    this.traces.delete(jobId);
+    return job;
   }
 
   accept(job, receipt) {
+    // A withdrawn plate's reply may arrive last (the station was already at
+    // work). It must never re-enter the proof or the cutting ticket.
+    if (this.withdrawn.has(job.id)) return false;
     if (this.jobs.get(job.id) !== job) throw new Error('Unissued plate ticket');
     assertReceipt(job, receipt);
     if (this.plates.has(job.id)) throw new Error('Plate delivered twice');
     validatePlate(job, receipt.result);
     this.plates.set(job.id, receipt.result);
     this.traces.set(job.id, receipt.trace);
+    return true;
   }
 
   finish() {
-    if (this.plates.size !== this.jobs.size) {
+    const jobs = this.activeJobs;
+    if (this.plates.size !== jobs.length) {
       throw new Error('Every visible plate needs a tracing');
     }
     const { plan } = this;
-    const plates = plan.jobs.map(job => this.plates.get(job.id));
+    const plates = jobs.map(job => this.plates.get(job.id));
     const bounds = emptyBounds();
     let length = 0;
     let swept = 0;
@@ -74,12 +97,15 @@ export class ProofAssembly {
       height: plan.height,
       margin: plan.margin,
       plates,
-      bounds,
       trim,
+      bounds,
       length,
       swept,
       samples,
-      traces: plan.jobs.map(job => this.traces.get(job.id)),
+      traces: jobs.map(job => this.traces.get(job.id)),
+      withdrawnLayerIds: plan.jobs
+        .filter(job => this.withdrawn.has(job.id))
+        .map(job => job.layerId),
     };
   }
 }

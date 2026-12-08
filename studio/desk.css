@@ -60,6 +60,8 @@ button.primary:hover:not(:disabled) { background: #366b5e; }
 .plate { display: flex; text-align: left; align-items: center; gap: 7px; width: 100%; }
 .plate small { margin-left: auto; color: var(--muted); white-space: nowrap; }
 .plate[aria-pressed="true"] { background: #e5eee4; border-color: #52806b; font-weight: 650; }
+.plate[data-withdrawn="true"] { opacity: 0.6; border-style: dashed; border-color: #b08a5a; }
+.plate[data-withdrawn="true"] small { color: #8a5a2b; font-weight: 650; }
 .plates, .tickets { display: grid; gap: 4px; }
 .swatch { flex: 0 0 auto; width: 0.8rem; height: 0.8rem; border-radius: 50%; }
 details { border-top: 1px solid var(--edge); padding-top: 7px; margin: 8px 0 0; }

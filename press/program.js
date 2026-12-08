@@ -10,6 +10,9 @@ export function releaseDecision(proof, desk, quality) {
     return { ok: false, reason: 'Use press or loupe grade for a cutting run' };
   }
   const required = desk.document.layers.filter(layer => layer.visible);
+  if (required.length === 0) {
+    return { ok: false, reason: 'Show at least one plate before issuing a cutting ticket' };
+  }
   if (required.length !== proof.plates.length ||
       required.some((layer, i) => layer.id !== proof.plates[i].layerId)) {
     return { ok: false, reason: 'The proof does not cover the plate stack' };
